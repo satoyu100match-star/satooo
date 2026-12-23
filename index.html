@@ -41,7 +41,7 @@ canvas{width:auto;aspect-ratio:9/16;max-height:145vw}
 <input id="newname" maxlength="60" placeholder="新しいフォルダ名" aria-label="新しいフォルダ名">
 <small id="warning" role="alert"></small>
 <nav><button id="cancel">キャンセル</button><button id="move" class="go">移動</button></nav></dialog>
-<details open><summary>保存と引き継ぎ</summary><small>同じサーバーにログインした端末と自動同期します。旧版の「一括保存」で作成したファイルは、今の作品を残したまま追加できます。</small>
+<details open><summary>保存と引き継ぎ（v1.1）</summary><small>同じサーバーにログインした端末と自動同期します。旧版の「一括保存」で作成したファイルは、今の作品を残したまま追加できます。</small>
 <nav><button id="backup">一括保存</button><label class="btn" style="margin:0">旧版を追加<input type="file" id="restore" hidden ></label></nav><div id="cloud" hidden><button id="send">クラウド保存</button> <button id="get">クラウドから復元</button></div></details></section>
 <article><canvas width="1080" height="1920"></canvas>
 <div id="stickBar">
@@ -163,15 +163,17 @@ function library(){
  box.append(btn('フォルダ移動',()=>organize(false,a.id)),btn('素材を削除',()=>{
  if(!confirm('同期中の全端末の作品からこの素材を外し、ライブラリから削除しますか？'))return
  for(let p of state.projects){if(p.bgm===a.id)p.bgm='';for(let c of p.chapters){for(let k of ['image','video','bg'])if(c[k]===a.id)c[k]='';c.stickers=c.stickers.filter(s=>s.id!==a.id)}}
- state.removed.push(a.id);state.assets=state.assets.filter(x=>x!==a);save(s=>s.delete(a.id));URL.revokeObjectURL(urls[a.id]);selected='';view()}))
+ state.removed.push(a.id);state.assets=state.assets.filter(x=>x!==a);save(s=>erase(s,a.id));URL.revokeObjectURL(urls[a.id]);selected='';view()}))
 }
 $('#files').onchange=async e=>{
  for(let file of e.target.files){let kind=file.type.split('/')[0];if(!['image','video','audio'].includes(kind)){alert(file.name+' は未対応の形式です');continue}
- let id=uid();state.assets.push({id,kind,name:file.name,folder:folder==='-'?'':folder});urls[id]=URL.createObjectURL(file);selected=id
- try{await save(s=>s.put(file.slice(0,file.size,file.type),id))}catch{state.assets.pop();URL.revokeObjectURL(urls[id]);delete urls[id];break}}
+ let id=uid()
+ try{await storeFile(id,file)}catch(e){alert('素材を保存できません。端末の空き容量をご確認ください。 '+e.message);break}
+ state.assets.push({id,kind,name:file.name,folder:folder==='-'?'':folder});urls[id]=URL.createObjectURL(file);selected=id
+ try{await save()}catch{state.assets.pop();URL.revokeObjectURL(urls[id]);delete urls[id];break}}
  e.target.value='';$('#search').value='';$('#feedback').textContent='';view();navigator.storage?.persist?.().catch(()=>{})}
 async function pack(){
- let data=structuredClone(state),files=await Promise.all(data.assets.map(a=>transact(false,s=>s.get(a.id))))
+ let data=structuredClone(state),files=await Promise.all(data.assets.map(a=>readFile(a.id)))
  let meta=new TextEncoder().encode(JSON.stringify({version:1,data,files:files.map(f=>[f.size,f.type])}))
  return new Blob([new Uint32Array([meta.length]),meta,...files])}
 async function restore(blob){
@@ -197,7 +199,8 @@ async function restore(blob){
   p.id=uid();next.index=next.projects.push(p)-1
  }
  revision++
- await transact(true,s=>{for(let [key,f] of added)s.put(f,key);s.put(next,'library')})
+ for(let [key,f] of added)await storeFile(key,f)
+ await transact(true,s=>s.put(next,'library'))
  location.reload()}
 function download(blob,name){let a=el('a','端末に保存');a.href=URL.createObjectURL(blob);a.download=name;return a}
 $('#backup').onclick=async()=>{
@@ -213,7 +216,27 @@ function initIds(){
  state.removed ||= []
  state.base ||= {}
 }
-const readFile=id=>transact(false,s=>s.get(id))
+// Use binary records instead of storing Blob/File objects on WebKit.
+const blockSize=2*1024*1024
+const blockRange=id=>IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER])
+function erase(s,id){s.delete(id);s.delete(blockRange(id))}
+async function storeFile(id,file){
+ const count=Math.ceil(file.size/blockSize)
+ for(let i=0;i<count;i++){
+  const bytes=await file.slice(i*blockSize,(i+1)*blockSize).arrayBuffer()
+  await transact(true,s=>s.put(bytes,[id,i]))
+ }
+ await transact(true,s=>s.put({format:'binary-v1',count,size:file.size,type:file.type},id))
+}
+async function readFile(id){
+ let meta=await transact(false,s=>s.get(id))
+ if(!meta||meta instanceof Blob)return meta
+ if(meta.format!=='binary-v1')throw Error('素材データの形式を確認してください')
+ const blocks=await transact(false,s=>s.getAll(blockRange(id)))
+ const f=new Blob(blocks,{type:meta.type})
+ if(blocks.length!==meta.count||f.size!==meta.size)throw Error('端末に保存された素材が不完全です')
+ return f
+}
 async function request(path,body,version=''){
  const r=await fetch(path,{cache:'no-store',...(body?{method:'PUT',headers:{'X-Studio':'1','X-Version':version},body}:{})})
  if(!r.ok||r.redirected)throw Error(r.status===409?'再同期中':r.status===401||r.redirected?'再ログインしてください':'通信エラー '+r.status)
@@ -235,11 +258,11 @@ async function pull(a){
   let slices=[]
   for(let i=0;i*chunk<a.bytes;i++){
    syncBtn.textContent='受信中 '+Math.floor(i*chunk/a.bytes*100)+'%'
-   slices.push(await (await request('/media/'+a.id+'/'+i)).blob())
+   slices.push(await (await request('/media/'+a.id+'/'+i)).arrayBuffer())
   }
   f=new Blob(slices,{type:a.mime})
   if(f.size!==a.bytes)throw Error('受信が中断されました')
-  await transact(true,s=>s.put(f,a.id))
+  await storeFile(a.id,f)
  }
  urls[a.id]=URL.createObjectURL(f)
 }
@@ -292,7 +315,7 @@ async function sync(){
   state.base=Object.fromEntries([...state.assets,...state.projects].map(x=>[x.id,JSON.stringify(x)]))
   await transact(true,s=>s.put(state,'library'))
   syncBtn.textContent=revision===rev?'✓ 同期済み':'同期待ち'
- }catch(e){syncBtn.textContent='同期を再試行';$('#syncMsg').textContent=e.message;if(e.message==='再同期中')schedule()}
+ }catch(e){syncBtn.textContent='同期を再試行';$('#syncMsg').textContent=e.name==='QuotaExceededError'?'端末の空き容量が不足しています。容量を確保して再試行してください。':e.message;if(e.message==='再同期中')schedule()}
  finally{busy=false}
 }
 syncBtn.onclick=sync
@@ -397,7 +420,7 @@ $('#stickFile').onchange=async e=>{
  let f=$('#stickFolder').value
  let assets=files.map(file=>({id:uid(),name:file.name,kind:'image',folder:f==='-'?'':f}))
  try{
-  await transact(true,store=>files.forEach((file,i)=>store.put(file,assets[i].id)))
+  for(let i=0;i<files.length;i++)await storeFile(assets[i].id,files[i])
  }catch(err){alert('画像を保存できません。空き容量をご確認ください。');return}
  assets.forEach((a,i)=>urls[a.id]=URL.createObjectURL(files[i]))
  state.assets.push(...assets);attach(assets.map(a=>a.id))
@@ -489,7 +512,7 @@ if(innerWidth<700)$('#size').value='720';let openDB=indexedDB.open('short-studio
 openDB.onupgradeneeded=()=>openDB.result.createObjectStore('data')
 openDB.onerror=()=>$('#status').textContent='保存領域を利用できません'
 openDB.onsuccess=async()=>{db=openDB.result;state=await transact(false,s=>s.get('library'))||state
- await Promise.all(state.assets.map(async a=>{let f=await transact(false,s=>s.get(a.id));if(f)urls[a.id]=URL.createObjectURL(f)}))
+ for(let a of state.assets){try{let f=await readFile(a.id);if(f)urls[a.id]=URL.createObjectURL(f)}catch(e){$('#notice').textContent=e.message}}
  initIds();ready=true;$('#status').textContent='端末保存';view();sync()}
 
 </script></html>
