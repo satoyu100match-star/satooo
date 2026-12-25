@@ -27,6 +27,59 @@ canvas{width:auto;aspect-ratio:9/16;max-height:145vw}
 #sync{color:var(--mint)}#syncMsg{display:block;text-align:center;color:#ffcd88}
 #result{overflow:auto;padding:4vh 10px}#result button,#result a{margin:5px}#result video{max-height:52dvh}
 @media(max-width:600px){header strong{font-size:13px}#status{order:5;width:100%;text-align:right}header{justify-content:space-between}#sync{font-size:13px}}
+
+#viewer{width:min(94vw,860px);max-height:94dvh;padding:14px;overflow:auto}
+#viewer header{padding:0 0 10px;flex-wrap:nowrap}
+#viewer strong{flex:1;overflow:hidden;white-space:nowrap;text-overflow:ellipsis}
+#fullMedia{background:#0c0d14;border-radius:12px;overflow:hidden;display:grid;place-items:center;min-height:95px}
+#fullMedia img,#fullMedia video{display:block;width:100%;height:58vh;height:58dvh;object-fit:contain}
+#fullMedia audio{width:96%}
+#viewer nav{margin-bottom:0}
+#viewer::backdrop{background:#050610df}
+#items .tile,#pick .tile{position:relative;display:grid;place-items:center;background:#111422;border-radius:8px;overflow:hidden;color:#bcbfd4;font-size:12px}
+#items .tile{height:100px;margin-bottom:6px}
+#pick .tile{width:56px;height:54px;flex:none}
+#items .tile img,#pick .tile img{position:absolute;inset:0;width:100%;height:100%;object-fit:contain;margin:0}
+.tile i{position:absolute;bottom:4px;right:4px;border-radius:5px;padding:2px 5px;background:#08091bda;color:white;font:12px system-ui}
+
+html,body{width:100%;max-width:100%;overflow-x:clip}
+main,article,section,.row,nav,header,#fields,#stickBar,#stickTools,button,select,input,dialog{min-width:0;max-width:100%}
+select{width:100%;text-overflow:ellipsis;white-space:nowrap}
+#stickBar>.row:first-child{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr)}
+#stickBar select{font-size:16px}
+#stickTools{padding:8px}
+#stickTools .row{flex-wrap:nowrap;gap:5px}
+#stickTools .row:first-child button{flex:0 0 42px}
+#stickTools output{width:49px}
+#stickTools .row button{white-space:nowrap}
+#doneStick{background:var(--mint);color:#0f2524}
+#stickPicker{width:min(96vw,660px);max-height:90dvh;overflow:hidden;padding:14px}
+#stickPicker[open]{display:flex;flex-direction:column}
+#stickPicker>*{flex-shrink:0}
+#stickList{flex:1 1 auto;overflow-y:auto;min-height:0;overscroll-behavior:contain;grid-template-columns:repeat(auto-fill,minmax(min(95px,100%),1fr))}
+#stickList button{padding:4px;font-size:12px}
+#stickList img{background:#10121b;border-radius:9px;aspect-ratio:1;height:auto;margin-bottom:4px}
+#stickSearch{margin-top:8px}
+#stickList>small{grid-column:1/-1;padding:12px}
+#positionHead,#layersBar,#quickPos{display:none}
+body.placing{overflow:hidden}
+.placing article{position:fixed;inset:0;z-index:3;background:#11121d;height:100dvh;display:grid;grid-template-rows:auto minmax(0,1fr) auto;justify-items:center;align-items:center;gap:6px;padding:max(6px,env(safe-area-inset-top)) 10px max(8px,env(safe-area-inset-bottom))}
+.placing article>:is(.row,nav,small){display:none}
+.placing #positionHead{display:flex;justify-content:space-between;align-items:center;width:min(100%,580px);gap:6px}
+.placing #positionHead strong{font-size:15px}
+.placing canvas{max-height:100%;height:auto;width:auto;max-width:100%;aspect-ratio:9/16;margin:0;border-radius:6px}
+.placing #stickBar{width:100%;max-width:540px;margin:0}
+.placing #layersBar{display:flex;overflow-x:auto;gap:6px;padding:5px 0 0;max-width:100%}
+#layersBar button{padding:2px;flex:0 0 48px;height:46px}
+#layersBar img{width:100%;height:100%;object-fit:contain}
+#layersBar .on{border:2px solid var(--mint)}
+.placing #quickPos{display:flex;gap:5px;margin:4px 0}
+#quickPos button{background:#333046;color:#e4d8ff}
+.placing #stickTools small{display:none}
+#whiteBg{width:100%;margin:8px 0;display:flex;align-items:center;justify-content:center;gap:8px}
+#whiteBg img{width:20px;height:24px;border-radius:3px;background:white}
+@media(max-width:950px){main,article,section{width:100%}article canvas{height:min(42dvh,140vw);width:auto}#items{grid-template-columns:repeat(auto-fill,minmax(min(116px,100%),1fr))}}
+@media(max-height:555px) and (orientation:landscape){.placing article{grid-template-columns:40% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.placing canvas{grid-area:1/1/3/2}.placing #stickBar{overflow:auto;max-height:100%}}
 </style>
 <header><strong>▶ SHORT <em>STUDIO</em></strong><button id="sync">同期準備中</button><span id="status">準備中</span><button id="export" class="go">書き出す</button></header><small id="syncMsg" role="status"></small>
 <main><nav id="tabs"><button class="on">編集</button><button>素材・作品</button></nav>
@@ -41,24 +94,25 @@ canvas{width:auto;aspect-ratio:9/16;max-height:145vw}
 <input id="newname" maxlength="60" placeholder="新しいフォルダ名" aria-label="新しいフォルダ名">
 <small id="warning" role="alert"></small>
 <nav><button id="cancel">キャンセル</button><button id="move" class="go">移動</button></nav></dialog>
-<details open><summary>保存と引き継ぎ（v1.1）</summary><small>同じサーバーにログインした端末と自動同期します。旧版の「一括保存」で作成したファイルは、今の作品を残したまま追加できます。</small>
+<details open><summary>保存と引き継ぎ（v1.4）</summary><small>同じサーバーにログインした端末と自動同期します。旧版の「一括保存」で作成したファイルは、今の作品を残したまま追加できます。</small>
 <nav><button id="backup">一括保存</button><label class="btn" style="margin:0">旧版を追加<input type="file" id="restore" hidden ></label></nav><div id="cloud" hidden><button id="send">クラウド保存</button> <button id="get">クラウドから復元</button></div></details></section>
-<article><canvas width="1080" height="1920"></canvas>
+<article><div id="positionHead"><strong>画像の配置</strong><small id="which"></small><button id="exitPlace">編集に戻る</button></div><canvas width="1080" height="1920"></canvas>
 <div id="stickBar">
 <div class="row"><button id="stickAdd" class="go">＋ 画像を貼る</button><select aria-label="貼り付け画像" id="stickSelect"></select></div>
-<div id="stickTools" hidden>
+<div id="layersBar"></div><div id="stickTools" hidden>
 <div class="row"><button id="smaller">−</button><input id="zoomStick" aria-label="画像の倍率" type="range" min="5" max="500"><button id="bigger">＋</button><output id="percent"></output></div>
-<div class="row"><button id="centerStick">中央</button><button id="frontStick">最前面</button><button id="removeStick">外す</button><button id="doneStick">完了</button></div>
+<div id="quickPos" class="row"><button data-side="left">左に配置</button><button data-side="fit">全体に合わせる</button><button data-side="right">右に配置</button></div><div class="row"><button id="centerStick">中央</button><button id="frontStick">最前面</button><button id="removeStick">外す</button><button id="doneStick">完了</button></div>
 <small>画像をドラッグで移動 ・ 四隅で拡大縮小</small></div></div>
 <dialog id="stickPicker"><div class="row"><strong>画像を貼る</strong><button id="closeStick">閉じる</button></div>
 <label class="btn go">端末から画像を追加<input type="file" accept="image/*" id="stickFile" hidden multiple></label>
-<select id="stickFolder" aria-label="画像フォルダ"></select><div id="stickList"></div></dialog><div class="row"><button id="play">▶ 再生</button><small id="clock"></small><select id="size"><option value="1080">1080p</option><option value="720">720p</option></select></div><nav id="chap"></nav><small id="notice"></small></article>
+<select id="stickFolder" aria-label="画像フォルダ"></select><input type="search" id="stickSearch" placeholder="画像名で検索"><div id="stickList"></div></dialog><div class="row"><button id="play">▶ 再生</button><small id="clock"></small><select id="size"><option value="1080">1080p</option><option value="720">720p</option></select></div><nav id="chap"></nav><small id="notice"></small></article>
 <section id="editor"><h3>ショート編集</h3><div id="fields"></div></section></main>
-<div hidden id="result"></div><script>
+<div hidden id="result"></div><dialog id="viewer" aria-labelledby="mediaName"><header><strong id="mediaName"></strong><button id="closeViewer">閉じる ×</button></header><div id="fullMedia"></div><small id="mediaHint"></small><nav id="mediaActions"></nav></dialog>
+<script>
 const $=s=>document.querySelector(s), el=(tag,text)=>{let n=document.createElement(tag);if(text!=null)n.textContent=text;return n}
 const btn=(t,f)=>{let n=el('button',t);n.onclick=f;return n}
 const uid=()=>crypto.randomUUID(),chapter=()=>({seconds:5,speed:1,imageZoom:1,videoZoom:1,bgZoom:1,opacity:.45,volume:.7,caption:'',stickers:[]})
-const project=()=>({name:'新しい作品',title:'',color:'#242535',split:.5,music:.4,chapters:Array.from({length:4},chapter)})
+const project=()=>({name:'新しい作品',title:'',color:'#ffffff',split:.5,music:.4,chapters:Array.from({length:4},chapter)})
 let state={projects:[project()],folders:[],assets:[],index:0},db,urls={},idx=0,folder='',selected='',running=false,stop=false,revision=0
 const P=()=>state.projects[state.index],C=()=>P().chapters[idx],A=id=>state.assets.find(a=>a.id===id)
 function transact(write,fn){return new Promise((ok,no)=>{let t=db.transaction('data',write?'readwrite':'readonly'),v=fn(t.objectStore('data'));t.oncomplete=()=>ok(v?.result);t.onabort=()=>no(t.error)})}
@@ -85,7 +139,10 @@ function view(){
  field('左右の境界',p,'split','range',.1,.9)
  for(let [k,t] of [['image','画像'],['video','動画']])field(t+'倍率',c,k+'Zoom','range',.2,4)
  panel.append(el('small','プレビューをドラッグして位置を調整できます。'))
- field('背景色',p,'color','color');media('背景素材',c,'bg',['image','video']);field('背景倍率',c,'bgZoom','range',1,4);field('背景の濃さ',c,'opacity','range',0,1)
+ field('背景色',p,'color','color')
+ let white=btn('白い背景を使う',()=>{p.color='#ffffff';c.bg='';refresh()})
+ white.id='whiteBg';white.prepend(whiteImage.cloneNode());panel.append(white)
+ media('背景素材',c,'bg',['image','video']);field('背景倍率',c,'bgZoom','range',1,4);field('背景の濃さ',c,'opacity','range',0,1)
  media('BGM',p,'bgm',['audio']);field('BGM 音量',p,'music','range',0,1);field('動画音量',c,'volume','range',0,1)
  syncStick()
  library();still()
@@ -121,7 +178,7 @@ function organize(create=false,id=''){
   check.type='checkbox';check.checked=chosen.has(a.id)
   check.onchange=()=>{if(check.checked)chosen.add(a.id);else chosen.delete(a.id);update()}
   label.append(check)
-  if(a.kind!=='audio'){let m=el(a.kind==='image'?'img':'video');m.muted=true;m.playsInline=true;m.preload='metadata';m.src=urls[a.id];label.append(m)}
+  if(a.kind!=='audio')label.append(tileFor(a))
   label.append(el('span',a.name+' ・ '+(a.folder||'未分類')));pick.append(label)
  }
  $('#all').onclick=()=>{let next=chosen.size!==rows.length;for(let n of pick.querySelectorAll('input')){n.checked=next;n.onchange()}}
@@ -146,12 +203,100 @@ $('#mkdir').onclick=()=>organize(true)
 $('#organize').onclick=()=>organize()
 $('#folder').onchange=e=>{folder=e.target.value;selected='';$('#search').value='';$('#feedback').textContent='';library()}
 $('#search').oninput=()=>{selected='';library()}
+
+const viewer=$('#viewer'),fullMedia=$('#fullMedia'),thumbJobs=new Map()
+let thumbQueue=Promise.resolve()
+function captureFrame(src){
+ return new Promise((resolve,reject)=>{
+  const v=el('video')
+  v.muted=true;v.playsInline=true;v.preload='auto'
+  let finished=false,seeked=false
+  const timeout=setTimeout(()=>finish(),12000)
+  function finish(data){
+   if(finished)return
+   finished=true;clearTimeout(timeout)
+   v.onerror=v.onloadeddata=v.onseeked=v.oncanplay=v.onloadedmetadata=null
+   v.pause();v.removeAttribute('src');v.load()
+   data?resolve(data):reject(Error('動画の画像を取得できません'))
+  }
+  function frame(){
+   if(!v.videoWidth||!v.videoHeight||v.seeking||v.readyState<2||!seeked)return
+   try{
+    let c=el('canvas'),ratio=Math.min(1,360/Math.max(v.videoWidth,v.videoHeight))
+    c.width=Math.max(1,Math.round(v.videoWidth*ratio));c.height=Math.max(1,Math.round(v.videoHeight*ratio))
+    c.getContext('2d').drawImage(v,0,0,c.width,c.height)
+    finish({src:c.toDataURL('image/jpeg',.82),duration:v.duration})
+   }catch{finish()}
+  }
+  v.onerror=()=>finish()
+  v.onloadedmetadata=()=>{
+   try{v.currentTime=Number.isFinite(v.duration)?Math.min(.6,v.duration*.22):0;seeked=true;frame()}catch{seeked=true;frame()}
+  }
+  v.onseeked=v.onloadeddata=v.oncanplay=frame
+  v.src=src;v.load()
+ })
+}
+function poster(id){
+ if(!thumbJobs.has(id)){
+  const task=thumbQueue.then(async()=>{
+   const key='thumb:'+id
+   let saved=await transact(false,s=>s.get(key)).catch(()=>null)
+   if(saved)return saved
+   if(!urls[id])throw Error('未受信')
+   const data=await captureFrame(urls[id])
+   if(urls[id])await transact(true,s=>s.put(data,key)).catch(()=>{})
+   return data
+  })
+  thumbJobs.set(id,task)
+  thumbQueue=task.catch(()=>thumbJobs.delete(id))
+ }
+ return thumbJobs.get(id)
+}
+const observer=new IntersectionObserver(entries=>{
+ for(let e of entries)if(e.isIntersecting){
+  let tile=e.target;observer.unobserve(tile)
+  poster(tile.dataset.video).then(data=>{
+   let img=el('img');img.src=data.src;img.alt=''
+   let t=Math.ceil(data.duration)
+   tile.replaceChildren(img,el('i',Number.isFinite(t)?'▶ '+Math.floor(t/60)+':'+String(t%60).padStart(2,'0'):'▶'))
+  }).catch(()=>tile.textContent='▶ 動画を確認')
+ }
+},{rootMargin:'250px'})
+function tileFor(a){
+ if(a.kind==='image'){let m=el('img');m.src=urls[a.id];m.loading='lazy';m.alt='';return m}
+ let t=el('span','▶ 読込中');t.className='tile';t.dataset.video=a.id;observer.observe(t);return t
+}
+function previewAsset(a){
+ selected=a.id;library()
+ let m=el(a.kind==='image'?'img':a.kind)
+ $('#mediaName').textContent=a.name
+ $('#mediaHint').textContent=a.folder||'未分類'
+ if(a.kind!=='image'){m.controls=true;m.playsInline=true;m.preload='auto'}
+ m.onerror=()=>{$('#mediaHint').textContent='この端末で開けない形式か、素材が未受信です。'}
+ m.src=urls[a.id];fullMedia.replaceChildren(m)
+ const actions=$('#mediaActions');actions.replaceChildren()
+ for(let b of document.querySelectorAll('#actions nav button')){
+  actions.append(btn(b.textContent,()=>{viewer.close();b.click()}))
+ }
+ viewer.showModal()
+ if(a.kind==='video')poster(a.id).then(d=>m.poster=d.src).catch(()=>{})
+}
+$('#closeViewer').onclick=()=>viewer.close()
+viewer.onclick=e=>{if(e.target===viewer)viewer.close()}
+viewer.onclose=()=>{
+ const media=fullMedia.querySelector('video,audio')
+ if(media){media.pause();media.onerror=null;media.removeAttribute('src');media.load()}
+ fullMedia.replaceChildren()
+}
 function library(){
+ for(let old of document.querySelectorAll('#items .tile'))observer.unobserve(old)
+
  let grid=$('#items'),box=$('#actions');grid.replaceChildren();box.replaceChildren()
  for(let a of state.assets){
  if(!visibleAsset(a))continue
- let b=btn(a.name,()=>{selected=a.id;library()});b.title=a.name;if(selected===a.id)b.className='on'
- if(a.kind!=='audio'){let m=el(a.kind==='image'?'img':'video');m.muted=true;m.playsInline=true;m.preload='metadata';m.src=urls[a.id]+(a.kind==='video'?'#t=0.05':'');b.prepend(m)}else b.prepend('♫ ')
+ if(!urls[a.id]){grid.append(btn('再受信 ・ '+a.name,sync));continue}
+ let b=btn(a.name,()=>previewAsset(a));b.title=a.name;if(selected===a.id)b.className='on'
+ if(a.kind!=='audio')b.prepend(tileFor(a));else b.prepend('♫ ')
  b.append(el('small',a.folder||'未分類'));grid.append(b)}
  if(!grid.children.length)grid.append(el('small','素材がありません'))
  let a=A(selected);if(!a)return
@@ -165,12 +310,15 @@ function library(){
  for(let p of state.projects){if(p.bgm===a.id)p.bgm='';for(let c of p.chapters){for(let k of ['image','video','bg'])if(c[k]===a.id)c[k]='';c.stickers=c.stickers.filter(s=>s.id!==a.id)}}
  state.removed.push(a.id);state.assets=state.assets.filter(x=>x!==a);save(s=>erase(s,a.id));URL.revokeObjectURL(urls[a.id]);selected='';view()}))
 }
+let importing=false
 $('#files').onchange=async e=>{
- for(let file of e.target.files){let kind=file.type.split('/')[0];if(!['image','video','audio'].includes(kind)){alert(file.name+' は未対応の形式です');continue}
+ importing=true;try{
+ for(let file of [...e.target.files]){let kind=file.type.split('/')[0];if(!['image','video','audio'].includes(kind)){alert(file.name+' は未対応の形式です');continue}
  let id=uid()
  try{await storeFile(id,file)}catch(e){alert('素材を保存できません。端末の空き容量をご確認ください。 '+e.message);break}
  state.assets.push({id,kind,name:file.name,folder:folder==='-'?'':folder});urls[id]=URL.createObjectURL(file);selected=id
  try{await save()}catch{state.assets.pop();URL.revokeObjectURL(urls[id]);delete urls[id];break}}
+ }finally{importing=false;schedule()}
  e.target.value='';$('#search').value='';$('#feedback').textContent='';view();navigator.storage?.persist?.().catch(()=>{})}
 async function pack(){
  let data=structuredClone(state),files=await Promise.all(data.assets.map(a=>readFile(a.id)))
@@ -219,7 +367,7 @@ function initIds(){
 // Use binary records instead of storing Blob/File objects on WebKit.
 const blockSize=2*1024*1024
 const blockRange=id=>IDBKeyRange.bound([id,0],[id,Number.MAX_SAFE_INTEGER])
-function erase(s,id){s.delete(id);s.delete(blockRange(id))}
+function erase(s,id){thumbJobs.delete(id);s.delete("thumb:"+id);s.delete(id);s.delete(blockRange(id))}
 async function storeFile(id,file){
  const count=Math.ceil(file.size/blockSize)
  for(let i=0;i<count;i++){
@@ -253,8 +401,8 @@ async function upload(a){
 }
 async function pull(a){
  if(urls[a.id])return
- let f=await readFile(a.id)
- if(!f){
+ let f=await readFile(a.id).catch(()=>null)
+ if(!f||f.size!==a.bytes){
   let slices=[]
   for(let i=0;i*chunk<a.bytes;i++){
    syncBtn.textContent='受信中 '+Math.floor(i*chunk/a.bytes*100)+'%'
@@ -293,27 +441,33 @@ function merge(local,remote){
  return result
 }
 async function sync(){
- if(!ready||running||busy||document.hidden)return
+ if(!ready||running||busy||document.hidden||importing)return
  busy=true;$('#syncMsg').textContent='';syncBtn.textContent='同期中…'
  try{
   let rev=revision,local=structuredClone(state),r=await request('/library'),remote=await r.json()
   if(!remote.assets&&!r.headers.has('X-Version')&&Object.keys(remote).length)throw Error('同期先を確認してください')
-  for(let a of local.assets)if(!remote.assets?.some(b=>b.id===a.id))await upload(a)
+  for(let a of local.assets)if(!remote.assets?.some(b=>b.id===a.id)&&!remote.removed?.includes(a.id)){if(running||revision!==rev)return;await upload(a)}
   if(remote.projects?.length&&!local.assets.length&&!Object.keys(local.base).length&&local.projects.length===1&&JSON.stringify({...local.projects[0],id:undefined})===JSON.stringify(project()))local.projects=[];let merged=merge(local,remote)
-  for(let a of merged.assets)await pull(a)
-  if(rev!==revision||running){schedule();return}
+  let failed=[],restored=false
+  for(let a of merged.assets){
+   if(running||rev!==revision){schedule();return}
+   if(!urls[a.id])try{await pull(a);restored=true}catch(e){failed.push(a.name)}
+  }
+  if(rev!==revision||running||importing){schedule();return}
   if(JSON.stringify(merged)!==JSON.stringify(remote)){
    await request('/library',new Blob([JSON.stringify(merged)],{type:'application/json'}),r.headers.get('X-Version')||'')
   }
-  if(rev!==revision||running){schedule();return}
+  if(rev!==revision||running||importing){schedule();return}
   let index=Math.max(0,merged.projects.findIndex(p=>p.id===P().id))
   let changed=['assets','projects','folders','removed'].some(k=>JSON.stringify(state[k])!==JSON.stringify(merged[k]))
-  if(changed&&(document.activeElement.matches('input,textarea')||drag||document.querySelector('dialog[open]'))){syncBtn.textContent='更新あり';return}
+  if(changed&&(document.body.classList.contains('placing')||document.activeElement.matches('input,textarea')||drag||document.querySelector('dialog[open]'))){syncBtn.textContent='更新あり';return}
   if(changed){
    Object.assign(state,merged,{index});view()
   }
   state.base=Object.fromEntries([...state.assets,...state.projects].map(x=>[x.id,JSON.stringify(x)]))
   await transact(true,s=>s.put(state,'library'))
+  if(failed.length){syncBtn.textContent='同期を再試行';$('#syncMsg').textContent='未受信 '+failed.length+'件 ・ '+failed.slice(0,2).join('、');return}
+  if(!changed&&!drag&&!document.querySelector('dialog[open]')&&restored){library();still()}
   syncBtn.textContent=revision===rev?'✓ 同期済み':'同期待ち'
  }catch(e){syncBtn.textContent='同期を再試行';$('#syncMsg').textContent=e.name==='QuotaExceededError'?'端末の空き容量が不足しています。容量を確保して再試行してください。':e.message;if(e.message==='再同期中')schedule()}
  finally{busy=false}
@@ -330,21 +484,23 @@ function shareFile(f){
  return b
 }
 
+const whiteImage=new Image()
+whiteImage.src='data:image/svg+xml,'+encodeURIComponent('<svg xmlns="http://www.w3.org/2000/svg" width="1080" height="1920"><rect width="100%" height="100%" fill="white"/></svg>')
 const canvas=$('canvas'),g=canvas.getContext('2d'),cache=new Map()
 let drag,epoch=0,hits=[]
 function source(id,role){
- if(!A(id))return null
+ if(!A(id)||!urls[id])return null
  let key=id+role
  if(!cache.has(key)){
  let a=A(id),m=el(a.kind==='image'?'img':a.kind)
  m.muted=true;m.loop=true;m.playsInline=true;m.preload='auto'
  let ready=new Promise((ok,no)=>{m[a.kind==='image'?'onload':'onloadeddata']=ok;m.onerror=()=>no(Error(a.name+' を読み込めません'))})
- ready.catch(()=>{});m.src=urls[id];cache.set(key,{m,ready})}
+ ready.catch(()=>cache.delete(key));m.src=urls[id];cache.set(key,{m,ready})}
  return cache.get(key)}
 function layers(c){return ['image','video','bg'].map(k=>source(c[k],k)).concat(c.stickers.map(s=>source(s.id,'sticker')))}
-function draw(c,list,edit){
+function draw(c,list,edit,transparent=false){
  let w=canvas.width,h=canvas.height,p=P(),cut=w*p.split;hits=[]
- g.fillStyle=p.color;g.fillRect(0,0,w,h)
+ if(transparent)g.clearRect(0,0,w,h);else{g.fillStyle=p.color;g.fillRect(0,0,w,h);if(p.color==="#ffffff"&&whiteImage.naturalWidth)g.drawImage(whiteImage,0,0,w,h)}
  function render(i,k,x,y,width,height,s){
  let m=list[i]?.m,iw=m?.naturalWidth||m?.videoWidth,ih=m?.naturalHeight||m?.videoHeight
  if(!iw)return
@@ -357,7 +513,7 @@ function draw(c,list,edit){
  render(2,'bg',0,0,w,h);render(0,'image',0,0,cut,h);render(1,'video',cut,0,w-cut,h)
  c.stickers.forEach((s,i)=>render(3+i,'sticker',(s.x-.2)*w,(s.y-.2)*h,.4*w,.4*h,s))
  function text(t,x,y,size){g.textAlign='center';g.font='bold '+size+'px sans-serif';g.lineWidth=size*.1;g.strokeStyle='#111827';g.fillStyle='white';g.strokeText(t,x,y,w*.94);g.fillText(t,x,y,w*.94)}
- if(edit&&!c.image&&!c.video&&!c.bg&&!c.stickers.length){g.fillStyle='#35324c';g.fillRect(0,0,cut,h);text('＋ 画像',cut/2,h*.5,w*.046);text('＋ 動画',(w+cut)/2,h*.5,w*.046)}
+ if(edit&&!c.image&&!c.video&&!c.bg&&!c.stickers.length){text('＋ 画像',cut/2,h*.5,w*.046);text('＋ 動画',(w+cut)/2,h*.5,w*.046)}
  text(p.title,w/2,h*.14,w*.072);text(c.caption,w/2,h*.85,w*.06)
  if(edit&&activeStick){
   let box=hits.find(b=>b.s===activeStick)
@@ -384,11 +540,39 @@ function zoomLabel(){
  let pct=Math.round(activeStick.zoom*100)
  $('#zoomStick').value=pct;$('#percent').value=pct+'%'
 }
+function place(){
+ document.body.classList.add('placing')
+ $('#which').textContent='区間 '+(idx+1)
+ syncStick();still()
+}
+function endPlace(){
+ document.body.classList.remove('placing')
+ activeStick=null;syncStick();still()
+}
+$('#exitPlace').onclick=endPlace
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!document.querySelector('dialog[open]')&&document.body.classList.contains('placing'))endPlace()})
+$('#quickPos').onclick=e=>{
+ let side=e.target.dataset.side,box=hits.find(b=>b.s===activeStick)
+ if(!box||!side)return
+ let x=side==='left'?P().split/2:side==='right'?(1+P().split)/2:.5
+ let width=side==='left'?P().split:side==='right'?1-P().split:1
+ Object.assign(activeStick,{x,y:.5,zoom:clamp(activeStick.zoom*Math.min(width*canvas.width/box.w,canvas.height/box.h),.05,5)})
+ zoomLabel();still();save()
+}
 function syncStick(){
  let arr=C().stickers,i=arr.indexOf(activeStick)
  if(i<0)activeStick=null
  options($('#stickSelect'),[['',arr.length?'貼付画像 '+arr.length+'枚':'画像なし'],...arr.map((s,j)=>[j,(j+1)+' · '+A(s.id)?.name])],i<0?'':i)
  $('#stickTools').hidden=!activeStick;zoomLabel()
+ const strip=$('#layersBar')
+ strip.replaceChildren(...arr.map((s,j)=>{
+  let b=btn('',()=>{activeStick=s;place()}),img=el('img')
+  img.src=urls[s.id];img.alt='画像 '+(j+1);b.append(img)
+  if(j===i)b.className='on'
+  return b
+ }))
+ if(i>=0&&document.body.classList.contains('placing'))strip.scrollLeft=Math.max(0,i*54-strip.clientWidth/2+27)
+
 }
 function attach(ids){
  for(let id of ids){
@@ -396,12 +580,12 @@ function attach(ids){
   activeStick={id,x:.5+offset,y:.5+offset,zoom:1}
   C().stickers.push(activeStick)
  }
- $('#stickPicker').close();tab(0);refresh()
+ $('#stickPicker').close();tab(0);refresh();place()
 }
 function listSticks(){
  let list=$('#stickList'),f=$('#stickFolder').value;list.replaceChildren()
  for(let a of state.assets){
-  if(a.kind!=='image'||(f&&f!==(a.folder||'-')))continue
+  if(!a.name.toLowerCase().includes($('#stickSearch').value.trim().toLowerCase())||a.kind!=='image'||(f&&f!==(a.folder||'-')))continue
   let b=btn(a.name,()=>attach([a.id])),img=el('img')
   img.loading='lazy';img.src=urls[a.id];b.prepend(img);list.append(b)
  }
@@ -409,9 +593,9 @@ function listSticks(){
 }
 $('#stickAdd').onclick=()=>{
  options($('#stickFolder'),[['','すべての画像'],['-','未分類'],...state.folders.map(f=>[f,f])],'')
- listSticks();$('#stickPicker').showModal()
+ $('#stickSearch').value='';listSticks();$('#stickPicker').showModal()
 }
-$('#stickFolder').onchange=listSticks
+$('#stickSearch').oninput=listSticks;$('#stickFolder').onchange=listSticks
 $('#closeStick').onclick=()=>$('#stickPicker').close()
 $('#stickFile').onchange=async e=>{
  let files=[...e.target.files].filter(f=>f.type.startsWith('image/'))
@@ -425,11 +609,11 @@ $('#stickFile').onchange=async e=>{
  assets.forEach((a,i)=>urls[a.id]=URL.createObjectURL(files[i]))
  state.assets.push(...assets);attach(assets.map(a=>a.id))
 }
-$('#stickSelect').onchange=e=>{activeStick=C().stickers[e.target.value]||null;syncStick();still()}
-$('#doneStick').onclick=()=>{activeStick=null;syncStick();still()}
+$('#stickSelect').onchange=e=>{activeStick=C().stickers[e.target.value]||null;activeStick?place():endPlace()}
+$('#doneStick').onclick=endPlace
 $('#centerStick').onclick=()=>{activeStick.x=activeStick.y=.5;still();save()}
 $('#frontStick').onclick=()=>{let a=C().stickers;a.splice(a.indexOf(activeStick),1);a.push(activeStick);syncStick();still();save()}
-$('#removeStick').onclick=()=>{let a=C().stickers;a.splice(a.indexOf(activeStick),1);syncStick();still();save()}
+$('#removeStick').onclick=()=>{let a=C().stickers;a.splice(a.indexOf(activeStick),1);activeStick=a.at(-1)||null;if(!activeStick)endPlace();else{syncStick();still()}save()}
 function zoomTo(pct){activeStick.zoom=clamp(pct,5,500)/100;zoomLabel();still();save()}
 $('#zoomStick').oninput=e=>zoomTo(+e.target.value)
 $('#smaller').onclick=()=>zoomTo(Math.round(activeStick.zoom*100)-5)
@@ -441,6 +625,7 @@ canvas.onpointerdown=e=>{
  let hit=hits.find(a=>a.s===activeStick)
  let corner=hit&&corners(hit).find(([u,v])=>Math.hypot(u-px,v-py)<14*canvas.width/r.width&&Math.hypot(px-hit.dx-hit.w/2,py-hit.dy-hit.h/2)>Math.min(10*canvas.width/r.width,Math.hypot(hit.w,hit.h)*.3))
  if(!corner)hit=hits.find(a=>px>=a.dx&&px<=a.dx+a.w&&py>=a.dy&&py<=a.dy+a.h)
+ if(!hit&&document.body.classList.contains('placing'))return
  let previous=activeStick
  activeStick=hit?.s||null;syncStick();still()
  if(!hit&&!C()[k]){if(!previous)tab(1);return}
@@ -462,57 +647,165 @@ canvas.onpointerdown=e=>{
 }
 canvas.onpointermove=e=>drag?.(e)
 canvas.onlostpointercapture=e=>{if(e.isPrimary){drag=null;save()}}
-document.addEventListener('visibilitychange',()=>{if(document.hidden&&running)stop=true})
-async function run(out){
- if(running){stop=true;return}
- let ctx,rec,stream,parts=[],panel=$('#result'),ended
- running=true;stop=false;epoch++;$('#notice').textContent='読み込み中…';$('#play').textContent='停止'
- for(let n of document.querySelectorAll('section,#tabs,#export,#size,#chap,#stickBar'))n.inert=true
+let exporting=false
+document.addEventListener('visibilitychange',()=>{if(document.hidden&&running&&!exporting)stop=true})
+async function exportMP4(){
+ if(running||!ready)return
+ if(importing){$('#notice').textContent='取り込み完了後に書き出してください';return}
+ let id,success=false
+ const controls=document.querySelectorAll('section,#tabs,#export,#size,#chap,#stickBar,canvas')
+ const message=t=>$('#notice').textContent=t
+ exporting=true;running=true;stop=false;epoch++;$('#play').textContent='停止'
+ controls.forEach(n=>n.inert=true)
+ const wait=ms=>new Promise(ok=>setTimeout(ok,ms))
+ async function api(path,body){
+  if(stop)throw Error('停止しました')
+  let r=await fetch('/render/'+path,{cache:'no-store',...(body?{method:'PUT',body,headers:{'X-Studio':'1'}}:{})})
+  if(!r.ok)throw Error(r.status===409?'ほかの書き出しが進行中です':r.status===404?'サーバーの更新または再接続が必要です':'通信エラー '+r.status)
+  return r
+ }
  try{
- canvas.width=+$('#size').value;canvas.height=canvas.width*16/9
- let p=P(),clips=p.chapters.map(layers),music=source(p.bgm,'music'),active=new Map()
- ctx=new AudioContext();await ctx.resume()
- let dest=out?ctx.createMediaStreamDestination():ctx.destination
- if(out){
- let mimeType=['video/mp4;codecs=avc1.42E028,mp4a.40.2','video/mp4','video/webm;codecs=vp8,opus','video/webm'].find(m=>MediaRecorder.isTypeSupported(m))
- if(!mimeType)throw Error('録画に対応していないブラウザです')
- const silence=ctx.createConstantSource()
- silence.offset.value=0;silence.connect(dest);silence.start()
- stream=canvas.captureStream(30);stream.addTrack(dest.stream.getAudioTracks()[0])
- rec=new MediaRecorder(stream,{mimeType,videoBitsPerSecond:7000000})
- ended=new Promise(ok=>rec.onstop=ok);rec.ondataavailable=e=>{if(e.data.size)parts.push(e.data)}
- rec.onerror=()=>{stop=true}}
- await Promise.race([Promise.all([...clips.flat(),music].map(x=>x?.ready)),new Promise((_,no)=>setTimeout(()=>no(Error('読み込み時間を超えました')),20000))])
- async function play(item,volume,speed=1){
- let m=item?.m;if(!m?.play)return
- if(!active.has(m)){let gain=ctx.createGain();ctx.createMediaElementSource(m).connect(gain).connect(dest);active.set(m,gain)}
- active.get(m).gain.value=volume;m.muted=false;m.currentTime=0;m.playbackRate=speed;await m.play()}
- if(!stop)await play(music,p.music)
- let start=0,until=0
- for(let [i,c] of p.chapters.entries()){
- if(stop)break
- let l=clips[i];await Promise.all([play(l[1],c.volume,c.speed),play(l[2],0)])
- draw(c,l,false)
- if(!i){rec?.start();start=performance.now()}
- until+=c.seconds
- $('#notice').textContent=(out?'書き出し中 ・ 画面を閉じないでください':'再生中')+'　'+(i+1)+'/4'
- while(!stop&&(performance.now()-start)<until*1000){draw(c,l,false);$('#clock').textContent=((performance.now()-start)/1000).toFixed(1)+' 秒';await new Promise(requestAnimationFrame)}
- l.forEach(x=>x?.m.pause?.())}
- if(rec){if(rec.state!=='inactive')rec.stop();await ended
- if(!stop&&parts.length){let type=rec.mimeType.split(';')[0],a=download(new Blob(parts,{type}),p.name+(type==='video/mp4'?'.mp4':'.webm')),v=el('video');v.src=a.href;v.controls=true;v.playsInline=true
- panel.replaceChildren(el('h3','完成 ・ '+type),v,a,shareFile(new File(parts,a.download.replace(/[\\/:*?"<>|]/g,'_'),{type})),btn('閉じる',()=>{v.pause();panel.hidden=true;URL.revokeObjectURL(a.href)}));panel.hidden=false}
- else if(!stop)throw Error('録画に失敗しました')}
- $('#notice').textContent=stop?'停止しました':''
- }catch(e){$('#notice').textContent='処理できませんでした。'+e.message}
+  message('使用する素材を確認中…')
+  while(busy&&!stop)await wait(150)
+  let p=structuredClone(P()),w=+$('#size').value
+  canvas.width=w;canvas.height=w*16/9
+  let ids=new Set([p.bgm,...p.chapters.flatMap(c=>[c.bg,c.image,c.video,...c.stickers.map(x=>x.id)])].filter(Boolean))
+  let assets=[]
+  for(let key of ids){
+   let a=structuredClone(A(key))
+   if(!a)throw Error('素材の割り当てが見つかりません。再指定してください。')
+   message('素材を確認中 ・ '+a.name)
+   if(stop)throw Error('停止しました')
+   if(!urls[key])await pull(a)
+   if(a.kind!=='image'){
+    const f=await readFile(key)
+    if(!f)throw Error('素材がありません ・ '+a.name)
+    a.bytes=f.size
+    for(let i=0;i*chunk<f.size;i++){
+     if(stop)throw Error('停止しました')
+     const route='/media/'+key+'/'+i,end=Math.min(f.size,(i+1)*chunk)
+     const check=await fetch(route,{method:'HEAD',cache:'no-store'})
+     if(!check.ok||Number(check.headers.get('Content-Length'))!==end-i*chunk)await request(route,f.slice(i*chunk,end))
+    }
+   }
+   assets.push(a)
+  }
+  id=(await (await api('new','{}')).json()).id
+  
+  for(let [i,c] of p.chapters.entries()){
+   message('画像・文字を合成中 '+(i+1)+'/4')
+   let l=[source(c.image,'image'),null,A(c.bg)?.kind==='image'?source(c.bg,'bg'):null,...c.stickers.map(s=>source(s.id,'sticker'))]
+   await Promise.race([Promise.all(l.map(x=>x?.ready)),wait(30000).then(()=>{throw Error('画像の読み込みがタイムアウトしました')})])
+   draw(c,l,false,true)
+   let png=await new Promise(ok=>canvas.toBlob(ok,'image/png'))
+   if(!png)throw Error('画像を作成できません。720pで再試行してください。')
+   await api(id+'/'+i,png)
+  }
+  await api(id+'/start',JSON.stringify({p,w,assets}))
+  success=true;sessionStorage.setItem('studioRender',JSON.stringify({id,name:p.name}))
+  await receiveMovie(id,p.name)
+ }catch(e){message(e.message)}
  finally{
- if(rec?.state==='recording')rec.stop();stream?.getTracks().forEach(t=>t.stop());cache.forEach(x=>x.m.pause?.());cache.clear();ctx?.close()
- running=false;$('#play').textContent='▶ 再生';for(let n of document.querySelectorAll('section,#tabs,#export,#size,#chap,#stickBar'))n.inert=false;still()}}
-$('#play').onclick=()=>run(false);$('#export').onclick=()=>run(true)
+  if(id&&(!success||stop)){sessionStorage.removeItem('studioRender');fetch('/render/'+id+'/cancel',{method:'PUT',headers:{'X-Studio':'1'},body:'{}'}).catch(()=>{})}
+  exporting=false;running=false;controls.forEach(n=>n.inert=false);$('#play').textContent='▶ 再生';still();schedule()
+ }
+}
+async function receiveMovie(id,name){
+ const panel=$('#result'),notice=$('#notice')
+ while(!stop){
+  let r=await fetch('/render/'+id,{cache:'no-store'})
+  if(!r.ok){if(r.status===404)sessionStorage.removeItem('studioRender');throw Error('書き出し状況を取得できません。再読み込みしてください。')}
+  let job=await r.json()
+  if(job.error){sessionStorage.removeItem('studioRender');throw Error(job.error)}
+  if(job.done)break
+  notice.textContent='MP4作成中 ・ '+job.stage
+  await new Promise(ok=>setTimeout(ok,900))
+ }
+ if(stop)throw Error('停止しました')
+ notice.textContent='完成動画を受信中…'
+ let r=await fetch('/render/'+id+'/movie')
+ if(!r.ok)throw Error('動画の取得に失敗しました。再読み込みしてください。')
+ let f=new File([await r.blob()],name.replace(/[\\/:*?"<>|]/g,'_')+'.mp4',{type:'video/mp4'})
+ let a=download(f,f.name),v=el('video');v.src=a.href;v.controls=true;v.playsInline=true
+ panel.replaceChildren(el('h3','完成 ・ MP4'),v,a,shareFile(f),btn('閉じる',()=>{v.pause();panel.hidden=true;URL.revokeObjectURL(a.href);sessionStorage.removeItem('studioRender')}))
+ panel.hidden=false;notice.textContent=''
+}
+
+async function preview(){
+ if(running){stop=true;return}
+ if(!ready)return
+ let ctx
+ running=true;stop=false;epoch++;$('#notice').textContent='素材を確認中…';$('#play').textContent='停止'
+ const locked=document.querySelectorAll('section,#tabs,#export,#size,#chap,#stickBar,canvas')
+ locked.forEach(n=>n.inert=true)
+ try{
+  ctx=new AudioContext();await ctx.resume()
+  const p=P(),gains=new Map()
+  function limit(promise,message,ms=12000){
+   let timer
+   return Promise.race([promise,new Promise((_,no)=>timer=setTimeout(()=>no(Error(message)),ms))]).finally(()=>clearTimeout(timer))
+  }
+  async function play(item,volume,speed=1){
+   const m=item?.m
+   if(!m?.play)return
+   if(!gains.has(m)){
+    const gain=ctx.createGain()
+    ctx.createMediaElementSource(m).connect(gain).connect(ctx.destination);gains.set(m,gain)
+   }
+   gains.get(m).gain.value=volume
+   m.muted=volume===0;m.playbackRate=speed
+   if(m.currentTime>.001)m.currentTime=0
+   await limit(m.play(),'動画を再生できません。素材の形式を確認してください。')
+  }
+  let elapsed=0,music=source(p.bgm,'music')
+  for(let [i,c] of p.chapters.entries()){
+   if(stop)break
+   const ids=[p.bgm,c.bg,c.image,c.video,...c.stickers.map(s=>s.id)].filter(Boolean)
+   for(let key of ids)if(!urls[key])throw Error('未受信 ・ '+(A(key)?.name||'素材を再指定してください'))
+   const list=layers(c)
+   $('#notice').textContent='区間 '+(i+1)+' / 4'
+   await limit(Promise.all([...list,music].map(x=>x?.ready)),'区間 '+(i+1)+' の読込時間を超えました')
+   if(stop)break
+   await Promise.all([play(list[1],c.volume,c.speed),play(list[2],0),i?null:play(music,p.music)])
+   const tracks=[list[1],list[2]].map(x=>x?.m).filter(x=>x?.play)
+   const start=performance.now()
+   let last=start,times=tracks.map(x=>x.currentTime)
+   while(!stop){
+    let now=performance.now(),t=(now-start)/1000
+    if(t>=c.seconds)break
+    if(now-last>700){
+     for(let [k,m] of tracks.entries()){
+      if(m.error)throw Error('区間 '+(i+1)+' の動画を読み込めません')
+      if(m.paused||Math.abs(m.currentTime-times[k])<.001){
+       if(Number.isFinite(m.duration)&&m.duration>0)m.currentTime=(t*m.playbackRate)%m.duration
+       await limit(m.play(),'再生に失敗しました')
+      }
+      times[k]=m.currentTime
+     }
+     last=now
+    }
+    draw(c,list,false)
+    $('#clock').textContent=(elapsed+t).toFixed(1)+' 秒'
+    await new Promise(requestAnimationFrame)
+   }
+   tracks.forEach(m=>m.pause());elapsed+=c.seconds
+  }
+  $('#notice').textContent=stop?'停止しました':''
+ }catch(e){$('#notice').textContent=e.message}
+ finally{
+  cache.forEach(x=>x.m.pause?.());cache.clear();ctx?.close()
+  running=false;$('#play').textContent='▶ 再生';locked.forEach(n=>n.inert=false);still()
+ }
+}
+$('#play').onclick=preview;$('#export').onclick=exportMP4
 if(innerWidth<700)$('#size').value='720';let openDB=indexedDB.open('short-studio-mobile',1)
 openDB.onupgradeneeded=()=>openDB.result.createObjectStore('data')
 openDB.onerror=()=>$('#status').textContent='保存領域を利用できません'
+document.querySelector('main').inert=true;$('#export').disabled=true
 openDB.onsuccess=async()=>{db=openDB.result;state=await transact(false,s=>s.get('library'))||state
- for(let a of state.assets){try{let f=await readFile(a.id);if(f)urls[a.id]=URL.createObjectURL(f)}catch(e){$('#notice').textContent=e.message}}
- initIds();ready=true;$('#status').textContent='端末保存';view();sync()}
+ for(let a of state.assets){try{let f=await readFile(a.id);if(f&&(!a.bytes||a.bytes===f.size))urls[a.id]=URL.createObjectURL(f)}catch(e){$('#notice').textContent=e.message}}
+ initIds();ready=true;document.querySelector('main').inert=false;$('#export').disabled=false;$('#status').textContent='端末保存';view();sync()
+ const saved=sessionStorage.getItem('studioRender')
+ if(saved){let {id,name}=JSON.parse(saved);receiveMovie(id,name).catch(e=>$('#notice').textContent=e.message)}}
 
 </script></html>
