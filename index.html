@@ -80,10 +80,15 @@ body.placing{overflow:hidden}
 #whiteBg img{width:20px;height:24px;border-radius:3px;background:white}
 @media(max-width:950px){main,article,section{width:100%}article canvas{height:min(42dvh,140vw);width:auto}#items{grid-template-columns:repeat(auto-fill,minmax(min(116px,100%),1fr))}}
 @media(max-height:555px) and (orientation:landscape){.placing article{grid-template-columns:40% minmax(0,1fr);grid-template-rows:auto minmax(0,1fr)}.placing canvas{grid-area:1/1/3/2}.placing #stickBar{overflow:auto;max-height:100%}}
+#deleteProject{width:100%;color:#ffb4c1;background:#35232e;border-color:#774053;margin-bottom:12px}
+#undoProject{color:var(--mint);margin-bottom:10px}
+#projectMsg{display:block;overflow-wrap:anywhere;margin-bottom:8px}
 </style>
 <header><strong>▶ SHORT <em>STUDIO</em></strong><button id="sync">同期準備中</button><span id="status">準備中</span><button id="export" class="go">書き出す</button></header><small id="syncMsg" role="status"></small>
 <main><nav id="tabs"><button class="on">編集</button><button>素材・作品</button></nav>
 <section id="library" class="inactive"><h3>作品ライブラリ</h3><select id="projects"></select><nav><button id="add">＋ 新規</button><button id="copy">複製</button><button id="template">型を再利用</button></nav>
+<button id="deleteProject">選択した作品を削除</button>
+<small id="projectMsg" role="status"></small><button id="undoProject" hidden>直前の削除を取り消す</button>
 <h3>素材</h3><div class="row"><select id="folder"></select><button id="mkdir">＋ フォルダ</button></div>
 <label class="btn go">＋ 写真・動画・音楽を追加<input hidden id="files" type="file" accept="image/*,video/*,audio/*" multiple></label>
 <input id="search" placeholder="素材名で検索"><button id="organize">素材をフォルダに移動</button>
@@ -94,7 +99,7 @@ body.placing{overflow:hidden}
 <input id="newname" maxlength="60" placeholder="新しいフォルダ名" aria-label="新しいフォルダ名">
 <small id="warning" role="alert"></small>
 <nav><button id="cancel">キャンセル</button><button id="move" class="go">移動</button></nav></dialog>
-<details open><summary>保存と引き継ぎ（v1.4）</summary><small>同じサーバーにログインした端末と自動同期します。旧版の「一括保存」で作成したファイルは、今の作品を残したまま追加できます。</small>
+<details open><summary>保存と引き継ぎ（v1.5）</summary><small>同じサーバーにログインした端末と自動同期します。旧版の「一括保存」で作成したファイルは、今の作品を残したまま追加できます。</small>
 <nav><button id="backup">一括保存</button><label class="btn" style="margin:0">旧版を追加<input type="file" id="restore" hidden ></label></nav><div id="cloud" hidden><button id="send">クラウド保存</button> <button id="get">クラウドから復元</button></div></details></section>
 <article><div id="positionHead"><strong>画像の配置</strong><small id="which"></small><button id="exitPlace">編集に戻る</button></div><canvas width="1080" height="1920"></canvas>
 <div id="stickBar">
@@ -149,6 +154,44 @@ function view(){
 }
 function refresh(){save();view()}
 $('#projects').onchange=e=>{state.index=+e.target.value;idx=0;refresh()}
+let lastDeleted=null
+function removeProject(data,id){
+ const i=data.projects.findIndex(p=>p.id===id)
+ if(i<0)return null
+ const [item]=data.projects.splice(i,1)
+ data.removed.push(id)
+ delete data.base[id]
+ if(!data.projects.length)data.projects.push({...project(),id:uid()})
+ data.index=Math.min(i,data.projects.length-1)
+ return {item,i}
+}
+async function changeProjects(undo){
+ if(!ready||running||importing)return
+ const current=P(),name=current.name||'名称未設定'
+ if(undo&&!lastDeleted)return
+ if(!undo&&!confirm('「'+name+'」を同期先を含む全端末の作品一覧から削除しますか？\n素材・フォルダ・保存済みのMP4は残ります。'))return
+ const next=structuredClone(state)
+ let deleted
+ if(undo){
+  next.index=Math.min(lastDeleted.i,next.projects.length)
+  next.projects.splice(next.index,0,{...lastDeleted.item,id:uid()})
+ }else{
+  deleted=removeProject(next,current.id)
+  if(!deleted)return
+ }
+ const main=$('main')
+ main.inert=true;$('#export').disabled=true;revision++
+ try{
+  await transact(true,s=>s.put(next,'library'))
+  state=next;idx=0;lastDeleted=deleted||null
+  $('#undoProject').hidden=!lastDeleted
+  $('#projectMsg').textContent=undo?'作品を復元しました。':'「'+name+'」を削除しました。再読み込み前なら取り消せます。'
+  view();schedule()
+ }catch(e){alert('変更を保存できませんでした。'+e.message)}
+ finally{main.inert=false;$('#export').disabled=false}
+}
+$('#deleteProject').onclick=()=>changeProjects(false)
+$('#undoProject').onclick=()=>changeProjects(true)
 function add(p){p.id=uid();state.index=state.projects.push(p)-1;idx=0;refresh();tab(0)}
 $('#add').onclick=()=>add(project())
 $('#copy').onclick=()=>add({...structuredClone(P()),name:P().name+' のコピー'})
@@ -420,6 +463,7 @@ function merge(local,remote){
  for(let key of ['assets','projects']){
   let rows=new Map((remote[key]||[]).map(x=>[x.id,x]))
   for(let x of local[key]){
+   if(removed.includes(x.id))continue
    let y=rows.get(x.id),base=local.base[x.id],sig=JSON.stringify(x)
    if(!y||base!==sig){
     if(y&&key==='projects'&&JSON.stringify(y)!==sig&&JSON.stringify(y)!==base){
@@ -431,6 +475,7 @@ function merge(local,remote){
   }
   result[key]=[...rows.values()].filter(x=>!removed.includes(x.id))
  }
+ if(!result.projects.length)result.projects.push({...project(),id:uid()})
  for(let p of result.projects)for(let id of removed){
   if(p.bgm===id)p.bgm=''
   for(let c of p.chapters){
@@ -441,7 +486,7 @@ function merge(local,remote){
  return result
 }
 async function sync(){
- if(!ready||running||busy||document.hidden||importing)return
+ if(!ready||running||busy||document.hidden||importing||$('main').inert)return
  busy=true;$('#syncMsg').textContent='';syncBtn.textContent='同期中…'
  try{
   let rev=revision,local=structuredClone(state),r=await request('/library'),remote=await r.json()
